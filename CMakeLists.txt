@@ -10,8 +10,11 @@ find_package(GLEW REQUIRED)
 find_package(glm REQUIRED)
 
 # RtMidi
-find_package(RtMidi QUIET)
-if(NOT RtMidi_FOUND)
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(RTMIDI rtmidi)
+endif()
+if(NOT RTMIDI_FOUND)
     find_library(RTMIDI_LIB rtmidi)
     if(RTMIDI_LIB)
         add_library(RtMidi::rtmidi UNKNOWN IMPORTED)
@@ -21,7 +24,6 @@ if(NOT RtMidi_FOUND)
     endif()
 endif()
 
-find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
     pkg_check_modules(PULSE libpulse-simple)
 endif()
@@ -54,19 +56,21 @@ add_executable(khaosmandala
 )
 
 target_include_directories(khaosmandala PRIVATE src)
+if(RTMIDI_FOUND)
+    target_include_directories(khaosmandala PRIVATE ${RTMIDI_INCLUDE_DIRS})
+    target_link_libraries(khaosmandala ${RTMIDI_LIBRARIES})
+else()
+    target_link_libraries(khaosmandala RtMidi::rtmidi)
+endif()
+
 target_link_libraries(khaosmandala
     glfw
     OpenGL::GL
     GLEW::GLEW
     glm::glm
-    RtMidi::rtmidi
 )
 if(PULSE_FOUND)
     target_link_libraries(khaosmandala ${PULSE_LIBRARIES})
-endif()
-
-if(NOT TARGET RtMidi::rtmidi)
-    target_link_libraries(khaosmandala rtmidi)
 endif()
 
 target_compile_options(khaosmandala PRIVATE -Wall -Wextra -O3)

@@ -1,14 +1,15 @@
 #pragma once
-#include <RtMidi.h>
-#include <functional>
 #include <vector>
-#include <cstdint>
+#include <string>
+#include <functional>
+#include <rtmidi/RtMidi.h>
 
 struct MidiEvent {
-    enum Type { NoteOn, NoteOff, CC } type;
-    int channel = 0;
+    enum Type { NoteOn, NoteOff, CC };
+    Type type;
     int note = 0;
     int velocity = 0;
+    int channel = 1;
 };
 
 class MidiInput {

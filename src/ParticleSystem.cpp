@@ -2,6 +2,7 @@
 #include "Shader.h"
 #include <algorithm>
 #include <random>
+#include <glm/gtc/type_ptr.hpp>
 
 ParticleSystem::ParticleSystem(size_t maxCount) {
     resize(maxCount);
