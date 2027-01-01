@@ -16,7 +16,7 @@ void FlamesMode::update(ParticleSystem& ps, float dt, const ModeParams& p) {
             part.pos = glm::vec3(n(rng) * 2.5f, -3.0f, n(rng) * 0.8f);
             part.vel = glm::vec3(0, 0.5f, 0);
         }
-        float heat = std::clamp(part.pos.y * 0.3f + 0.5f, 0.0f, 1.0f);
+        float heat = glm::clamp(part.pos.y * 0.3f + 0.5f, 0.0f, 1.0f);
         part.color = glm::vec4(1.0f, 0.3f + heat * 0.5f * p.intensity, 0.05f, 0.5f + heat * 0.5f);
         part.size = 4.0f + heat * 5.0f * p.intensity;
     }
