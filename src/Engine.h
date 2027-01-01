@@ -21,11 +21,12 @@ public:
     bool init();
     void update(float dt);
     void render();
-    void renderOverlay();
     void onMidi(const MidiEvent& e);
     void chaosStrike();
     void setMode(int idx);
     void setQuality(Quality q);
+    void setAspect(float aspect);
+    void toggleAudioMix();
     void toggleFullscreen(GLFWwindow* win);
     ModeParams& params() { return params_; }
     int currentMode() const { return modeIdx_; }
@@ -38,12 +39,13 @@ private:
     ModeParams params_;
     Quality quality_ = Quality::Medium;
     float time_ = 0.0f;
+    float aspect_ = 16.0f / 9.0f;
     Shader particleShader_;
     Shader bgShader_;
     GLuint bgVao_ = 0, bgVbo_ = 0;
     glm::mat4 viewProj_;
     AudioAnalyzer audio_;
-    float audioMix_ = 0.45f;
+    float audioMix_ = 0.6f;
     int lastNote_ = -1;
     int lastCC_ = -1;
     float lastCCVal_ = 0.0f;
@@ -54,4 +56,5 @@ private:
     void emitFromPad(int pad, float strength);
     void updatePads(float dt);
     void adaptParticles(float frameTimeMs);
+    void updateProjection();
 };

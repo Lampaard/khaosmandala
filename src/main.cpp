@@ -11,6 +11,14 @@ static MidiInput* gMidi = nullptr;
 static bool gFullscreen = false;
 static int gMidiPort = 0;
 
+void updateViewport(GLFWwindow* window) {
+    int w, h;
+    glfwGetFramebufferSize(window, &w, &h);
+    glViewport(0, 0, w, h);
+    if (gEngine && h > 0)
+        gEngine->setAspect(static_cast<float>(w) / h);
+}
+
 void keyCallback(GLFWwindow* window, int key, int, int action, int) {
     if (action != GLFW_PRESS) return;
     if (key == GLFW_KEY_ESCAPE || key == GLFW_KEY_Q) glfwSetWindowShouldClose(window, true);
@@ -23,18 +31,16 @@ void keyCallback(GLFWwindow* window, int key, int, int action, int) {
         } else {
             glfwSetWindowMonitor(window, nullptr, 100, 100, 1280, 720, 0);
         }
-        int w, h;
-        glfwGetFramebufferSize(window, &w, &h);
-        glViewport(0, 0, w, h);
+        updateViewport(window);
     }
     if (key == GLFW_KEY_M && gMidi) {
         auto ports = gMidi->listPorts();
         if (!ports.empty()) {
             gMidiPort = (gMidiPort + 1) % static_cast<int>(ports.size());
             gMidi->open(gMidiPort);
-            std::cout << "MIDI port: " << ports[gMidiPort] << "\n";
+            std::cout << "MIDI -> [" << gMidiPort << "] " << ports[gMidiPort] << "\n";
         } else {
-            std::cout << "No MIDI ports\n";
+            std::cout << "No MIDI ports found\n";
         }
     }
     if (key >= GLFW_KEY_1 && key <= GLFW_KEY_0 && gEngine) {
@@ -44,6 +50,7 @@ void keyCallback(GLFWwindow* window, int key, int, int action, int) {
     if (key == GLFW_KEY_C && gEngine) gEngine->chaosStrike();
     if (key == GLFW_KEY_S && gEngine) gEngine->saveCurrentPreset();
     if (key == GLFW_KEY_L && gEngine) gEngine->loadPresetFrom();
+    if (key == GLFW_KEY_A && gEngine) gEngine->toggleAudioMix();
 }
 
 int main() {
@@ -65,6 +72,7 @@ int main() {
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);
     glfwSetKeyCallback(window, keyCallback);
+    glfwSetFramebufferSizeCallback(window, [](GLFWwindow* w, int, int) { updateViewport(w); });
 
     glewExperimental = GL_TRUE;
     if (glewInit() != GLEW_OK) {
@@ -78,21 +86,24 @@ int main() {
         std::cerr << "Engine init failed\n";
         return 1;
     }
+    updateViewport(window);
 
     MidiInput midi;
     gMidi = &midi;
     midi.setCallback([&](const MidiEvent& e) { engine.onMidi(e); });
     auto ports = midi.listPorts();
-    std::cout << "MIDI ports:\n";
-    for (size_t i = 0; i < ports.size(); ++i)
-        std::cout << "  [" << i << "] " << ports[i] << "\n";
-    if (!midi.open(0)) {
-        std::cout << "No MIDI connected (press M to retry/cycle)\n";
+    std::cout << "\n=== Akai / MIDI ===\n";
+    if (ports.empty()) {
+        std::cout << "No MIDI ports. Plug in Akai MPK Mini and press M.\n";
+    } else {
+        for (size_t i = 0; i < ports.size(); ++i)
+            std::cout << "  [" << i << "] " << ports[i] << "\n";
+        midi.open(0);
     }
+    std::cout << "Pads 36-43 = modes, CC 70-74 = params, M = cycle port\n";
+    std::cout << "Keys: 1-0 modes, C chaos, F fullscreen, A audio mix, M MIDI, Q quit\n\n";
 
     auto last = std::chrono::high_resolution_clock::now();
-    std::cout << "Keys: 1-0 modes, C chaos, F fullscreen, M cycle MIDI, Q quit\n";
-
     while (!glfwWindowShouldClose(window)) {
         auto now = std::chrono::high_resolution_clock::now();
         float dt = std::chrono::duration<float>(now - last).count();

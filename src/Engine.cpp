@@ -16,7 +16,7 @@
 #include <random>
 #include <algorithm>
 
-Engine::Engine() : particles_(25000) {}
+Engine::Engine() : particles_(12000) {}
 
 Engine::~Engine() {
     if (bgVbo_) glDeleteBuffers(1, &bgVbo_);
@@ -33,9 +33,7 @@ bool Engine::init() {
         std::cerr << "Particle shader failed\n";
         return false;
     }
-    if (!bgShader_.load("../shaders/quad.vert", "../shaders/background.frag")) {
-        std::cerr << "Background shader failed (non-fatal)\n";
-    }
+    bgShader_.load("../shaders/quad.vert", "../shaders/background.frag");
     modes_.push_back(std::make_unique<WormholeMode>());
     modes_.push_back(std::make_unique<MandalaMode>());
     modes_.push_back(std::make_unique<ChaosMode>());
@@ -53,9 +51,9 @@ bool Engine::init() {
         float y = (i < 4 ? -2.8f : -3.4f);
         padWorldPos_[i] = glm::vec3(x, y, 0.0f);
     }
-    viewProj_ = glm::perspective(glm::radians(60.0f), 16.0f/9.0f, 0.1f, 100.0f) *
-                glm::lookAt(glm::vec3(0, 0, 6), glm::vec3(0), glm::vec3(0, 1, 0));
+    updateProjection();
     audio_.init();
+    std::cout << (audio_.isLive() ? "Audio: live PulseAudio\n" : "Audio: simulated spectrum (install libpulse-dev + rebuild for live)\n");
     return true;
 }
 
@@ -77,10 +75,24 @@ void Engine::applyQuality() {
     if (quality_ == Quality::Low) count = 3500;
     else if (quality_ == Quality::High) count = 14000;
     particles_.resize(count);
-    std::cout << "Quality set, particles: " << count << "\n";
 }
 
 void Engine::setQuality(Quality q) { quality_ = q; applyQuality(); }
+
+void Engine::setAspect(float aspect) {
+    aspect_ = aspect;
+    updateProjection();
+}
+
+void Engine::updateProjection() {
+    viewProj_ = glm::perspective(glm::radians(60.0f), aspect_, 0.1f, 100.0f) *
+                glm::lookAt(glm::vec3(0, 0, 6), glm::vec3(0), glm::vec3(0, 1, 0));
+}
+
+void Engine::toggleAudioMix() {
+    audioMix_ = (audioMix_ > 0.5f) ? 0.15f : 0.75f;
+    std::cout << "Audio mix: " << audioMix_ << "\n";
+}
 
 void Engine::setMode(int idx) {
     if (idx >= 0 && idx < static_cast<int>(modes_.size())) {
@@ -91,7 +103,7 @@ void Engine::setMode(int idx) {
 
 void Engine::chaosStrike() {
     std::mt19937 rng(std::random_device{}());
-    std::uniform_real_distribution<float> u(0.2f, 0.9f);
+    std::uniform_real_distribution<float> u(0.25f, 0.9f);
     params_.intensity = u(rng);
     params_.chaos = u(rng);
     params_.speed = u(rng);
@@ -114,6 +126,7 @@ void Engine::onMidi(const MidiEvent& e) {
             if (idx < static_cast<int>(presets.size())) {
                 setMode(presets[idx].mode);
                 params_ = presets[idx].params;
+                std::cout << "Preset: " << presets[idx].name << "\n";
             }
         }
     } else if (e.type == MidiEvent::CC) {
@@ -132,37 +145,31 @@ void Engine::emitFromPad(int pad, float strength) {
     if (pad < 0 || pad >= 8) return;
     auto& parts = particles_.particles();
     size_t start = (pad * parts.size()) / 8;
-    size_t count = std::min(size_t(40), parts.size() / 12);
+    size_t count = std::min(size_t(30), parts.size() / 16);
     for (size_t i = 0; i < count && start + i < parts.size(); ++i) {
         auto& p = parts[start + i];
         p.pos = padWorldPos_[pad];
-        p.vel = glm::vec3(0, 1.2f + strength, 0.2f);
+        p.vel = glm::vec3(0, 1.0f + strength, 0.15f);
         p.life = 1.0f;
-        p.color = glm::vec4(0.9f, 0.4f + strength * 0.4f, 1.0f, 0.9f);
-        p.size = 4.0f + strength * 6.0f;
+        p.color = glm::vec4(0.9f, 0.5f + strength * 0.4f, 1.0f, 0.85f);
+        p.size = 3.5f + strength * 4.0f;
     }
 }
 
 void Engine::updatePads(float dt) {
-    for (auto& g : padGlow_) g = std::max(0.0f, g - dt * 2.5f);
+    for (auto& g : padGlow_) g = std::max(0.0f, g - dt * 2.2f);
 }
 
-void Engine::adaptParticles(float frameTimeMs) {
-    static float smoothed = 20.0f;
-    smoothed = smoothed * 0.85f + frameTimeMs * 0.15f;
-    size_t current = particles_.count();
-    if (smoothed > 24.0f && current > 2500)
-        particles_.resize(static_cast<size_t>(current * 0.75f));
-    else if (smoothed < 14.0f && current < 16000 && quality_ != Quality::Low)
-        particles_.resize(static_cast<size_t>(current * 1.05f));
-}
+void Engine::adaptParticles(float) {}
 
 void Engine::update(float dt) {
     time_ += dt;
     updatePads(dt);
     audio_.update();
     float energy = audio_.energy();
-    params_.intensity = std::clamp(params_.intensity * 0.55f + energy * 0.45f, 0.0f, 1.0f);
+    float bass = audio_.bass();
+    params_.intensity = glm::clamp(params_.intensity * (1.0f - audioMix_ * 0.4f) + energy * audioMix_ * 0.6f, 0.0f, 1.0f);
+    params_.chaos = glm::clamp(params_.chaos * 0.9f + bass * 0.1f * audioMix_, 0.0f, 1.0f);
     if (!modes_.empty())
         modes_[modeIdx_]->update(particles_, dt, params_);
 }
@@ -185,7 +192,7 @@ void Engine::render() {
 
 void Engine::saveCurrentPreset(const std::string& path) {
     Preset p; p.mode = modeIdx_; p.params = params_;
-    if (savePreset(path, p)) std::cout << "Saved preset\n";
+    if (savePreset(path, p)) std::cout << "Saved\n";
 }
 
 void Engine::loadPresetFrom(const std::string& path) {
@@ -193,9 +200,8 @@ void Engine::loadPresetFrom(const std::string& path) {
     if (loadPreset(path, p)) {
         setMode(p.mode);
         params_ = p.params;
-        std::cout << "Loaded preset\n";
+        std::cout << "Loaded\n";
     }
 }
 
 void Engine::toggleFullscreen(GLFWwindow*) {}
-void Engine::renderOverlay() {}
