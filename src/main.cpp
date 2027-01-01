@@ -1,4 +1,5 @@
 #include <GLFW/glfw3.h>
+#include <GL/glew.h>
 #include <iostream>
 #include <chrono>
 #include "Engine.h"
@@ -48,6 +49,12 @@ int main() {
     glfwSwapInterval(1);
     glfwSetKeyCallback(window, keyCallback);
 
+    glewExperimental = GL_TRUE;
+    if (glewInit() != GLEW_OK) {
+        std::cerr << "GLEW init failed\n";
+        return 1;
+    }
+
     Engine engine;
     gEngine = &engine;
     if (!engine.init()) {
@@ -57,29 +64,19 @@ int main() {
 
     MidiInput midi;
     midi.setCallback([&](const MidiEvent& e) { engine.onMidi(e); });
-    if (!midi.open()) {
-        std::cout << "Running without MIDI (no ports or open failed)\n";
-    }
+    midi.open();
 
     auto last = std::chrono::high_resolution_clock::now();
-    std::cout << "KhaosMandala running. Keys: 1-0 modes, C chaos, S/L preset, F fullscreen, Q quit\n";
-
     while (!glfwWindowShouldClose(window)) {
         auto now = std::chrono::high_resolution_clock::now();
         float dt = std::chrono::duration<float>(now - last).count();
         last = now;
-        dt = std::min(dt, 0.05f);
-
-        float frameMs = dt * 1000.0f;
-        engine.adaptParticles(frameMs);
         engine.update(dt);
         engine.render();
-
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
 
-    glfwDestroyWindow(window);
     glfwTerminate();
     return 0;
 }
