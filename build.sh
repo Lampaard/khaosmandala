@@ -7,5 +7,6 @@ cd build
 cmake .. -DCMAKE_BUILD_TYPE=Release
 make -j"$(nproc)"
 echo ""
-echo "Build complete. Run with: ./khaosmandala"
+echo "Build complete."
+echo "Run with: ./khaosmandala"
 echo "(from the build/ directory)"
