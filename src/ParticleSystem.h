@@ -1,7 +1,8 @@
 #pragma once
 #include <vector>
 #include <glm/glm.hpp>
-#include <GL/gl.h>
+#include <GL/glew.h>
+#include "Shader.h"
 
 struct Particle {
     glm::vec3 pos;

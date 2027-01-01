@@ -4,9 +4,9 @@ project(KhaosMandala LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Dependencies (Ubuntu: sudo apt install libglfw3-dev libgl1-mesa-dev librtmidi-dev libglm-dev)
 find_package(glfw3 REQUIRED)
 find_package(OpenGL REQUIRED)
+find_package(GLEW REQUIRED)
 find_package(glm REQUIRED)
 
 # RtMidi
@@ -21,7 +21,6 @@ if(NOT RtMidi_FOUND)
     endif()
 endif()
 
-# Optional PulseAudio for live frequency visualization
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
     pkg_check_modules(PULSE libpulse-simple)
@@ -29,9 +28,9 @@ endif()
 if(PULSE_FOUND)
     add_definitions(-DHAVE_PULSE)
     include_directories(${PULSE_INCLUDE_DIRS})
-    message(STATUS "PulseAudio found — live audio visualization enabled")
+    message(STATUS "PulseAudio found")
 else()
-    message(STATUS "PulseAudio not found — using simulated spectrum (install libpulse-dev for live)")
+    message(STATUS "PulseAudio not found — simulated spectrum")
 endif()
 
 add_executable(khaosmandala
@@ -58,6 +57,7 @@ target_include_directories(khaosmandala PRIVATE src)
 target_link_libraries(khaosmandala
     glfw
     OpenGL::GL
+    GLEW::GLEW
     glm::glm
     RtMidi::rtmidi
 )
