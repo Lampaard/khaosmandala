@@ -21,6 +21,7 @@ public:
     bool init();
     void update(float dt);
     void render();
+    void renderOverlay();
     void onMidi(const MidiEvent& e);
     void chaosStrike();
     void setMode(int idx);
