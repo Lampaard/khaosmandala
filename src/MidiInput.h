@@ -2,7 +2,7 @@
 #include <vector>
 #include <string>
 #include <functional>
-#include <rtmidi/RtMidi.h>
+#include <RtMidi.h>
 
 struct MidiEvent {
     enum Type { NoteOn, NoteOff, CC };

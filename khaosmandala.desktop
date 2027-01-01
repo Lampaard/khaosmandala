@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=KhaosMandala
+Comment=MIDI-reactive 3D music visualizer
+Exec=/home/$USER/Downloads/767/khaosmandala/run.sh
+Icon=applications-multimedia
+Terminal=false
+Categories=AudioVideo;Audio;
